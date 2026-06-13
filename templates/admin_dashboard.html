@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Admin Dashboard</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        h2 { color: #333; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background-color: #f4f4f4; }
+        input { padding: 5px; margin-bottom: 10px; }
+        img { max-width: 100px; height: auto; }
+        .btn { padding: 5px 10px; text-decoration: none; color: white; border-radius: 5px; }
+        .approve { background-color: green; }
+        .reject { background-color: red; }
+    </style>
+    <script>
+        function filterAds() {
+            let input = document.getElementById("searchInput").value.toLowerCase();
+            let rows = document.getElementById("adsTable").getElementsByTagName("tr");
+
+            for (let i = 1; i < rows.length; i++) {
+                let title = rows[i].getElementsByTagName("td")[0].innerText.toLowerCase();
+                let company = rows[i].getElementsByTagName("td")[2].innerText.toLowerCase();
+                let keywords = rows[i].getElementsByTagName("td")[5].innerText.toLowerCase();
+
+                if (title.includes(input) || company.includes(input) || keywords.includes(input)) {
+                    rows[i].style.display = "";
+                } else {
+                    rows[i].style.display = "none";
+                }
+            }
+        }
+
+        function rejectAd(adId) {
+            let reason = prompt("Enter reason for rejection:");
+            if (reason) {
+                window.location.href = "/reject_ad/" + adId + "?reason=" + encodeURIComponent(reason);
+            }
+        }
+    </script>
+</head>
+<body>
+
+    <h2>Admin Dashboard - Pending Ads</h2>
+    
+    <p><strong>Total Pending Ads:</strong> {{ ads|length }}</p>
+    
+    <input type="text" id="searchInput" onkeyup="filterAds()" placeholder="Search by title, company, keywords...">
+
+    <table id="adsTable">
+        <tr>
+            <th>Title</th>
+            <th>Description</th>
+            <th>Company</th>
+            <th>Price</th>
+            <th>Image</th>
+            <th>Keywords</th>
+            <th>Actions</th>
+        </tr>
+        {% for ad in ads %}
+        <tr>
+            <td>{{ ad.title }}</td>
+            <td>{{ ad.description }}</td>
+            <td>{{ ad.company_name }}</td>
+            <td>{{ ad.price }}</td>
+            <td>
+                {% if ad.image_path %}
+                    <img src="{{ ad.image_path }}">
+                {% else %}
+                    No Image
+                {% endif %}
+            </td>
+            <td>{{ ad.keywords }}</td>
+            <td>
+                <a href="{{ url_for('approve_ad', ad_id=ad.id) }}" class="btn approve">Approve</a> | 
+                <a href="javascript:void(0);" data-id="{{ ad.id }}" class="btn reject reject-btn">Reject</a>
+
+            <script>
+            document.querySelectorAll('.reject-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    let adId = this.getAttribute('data-id');
+                    rejectAd(adId);
+                });
+            });
+            </script>
+
+            </td>
+        </tr>
+        {% endfor %}
+    </table>
+
+</body>
+</html>

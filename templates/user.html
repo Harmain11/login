@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ad Submission and ChatGPT Response</title>
+  <style>
+    /* Base styles */
+    body { font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f4f4f9; }
+    #uploadBox { width: 100%; max-width: 500px; padding: 30px; border: 2px dashed #ccc; margin: 0 auto; text-align: center; border-radius: 10px; background-color: #fff; }
+    #uploadBox.dragover { border-color: #4CAF50; background-color: #e7f7e7; }
+    #fileInput { display: none; }
+    #fileLabel { cursor: pointer; background-color: #4CAF50; color: white; padding: 10px 20px; border-radius: 5px; margin-top: 10px; display: inline-block; }
+    #imagePreview { margin-top: 20px; text-align: center; }
+    #adForm { margin-top: 20px; background-color: #fff; padding: 20px; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+    input[type="text"] { width: 100%; padding: 10px; margin-bottom: 10px; border-radius: 5px; border: 1px solid #ccc; }
+    button { padding: 10px; margin: 5px; border-radius: 5px; border: none; cursor: pointer; }
+    button.remove-location { background-color: #f44336; color: white; }
+    button[type="submit"] { background-color: #4CAF50; color: white; }
+    table { width: 100%; margin-top: 20px; border-collapse: collapse; }
+    table, th, td { border: 1px solid #ccc; }
+    th, td { padding: 10px; text-align: left; }
+    .location-input { display: flex; margin-bottom: 10px; }
+    .location-input input { flex: 1; margin-right: 10px; }
+    .location-input button { width: 40px; height: 40px; }
+
+    /* Tab styles */
+    .tab {
+      overflow: hidden;
+      border: 1px solid #ccc;
+      background-color: #f1f1f1;
+      margin-bottom: 20px;
+    }
+    .tab button {
+      background-color: inherit;
+      float: left;
+      border: none;
+      outline: none;
+      cursor: pointer;
+      padding: 14px 16px;
+      transition: 0.3s;
+      font-size: 17px;
+    }
+    .tab button:hover {
+      background-color: #ddd;
+    }
+    .tab button.active {
+      background-color: #ccc;
+    }
+    .tabcontent {
+      display: none;
+      border: 1px solid #ccc;
+      border-top: none;
+      padding: 20px;
+      background-color: #fff;
+    }
+    /* Feedback form styling */
+    #feedbackForm { margin-top: 20px; }
+    #feedbackForm textarea { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 5px; }
+    #feedbackForm button { margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <!-- Tab navigation -->
+  <div class="tab">
+    <button class="tablinks" onclick="openTab(event, 'tab1')" id="defaultOpen">Ad Submission</button>
+    <button class="tablinks" onclick="openTab(event, 'tab2')">ChatGPT Response</button>
+  </div>
+
+  <!-- Tab 1: Ad Form and Ads Table -->
+  <div id="tab1" class="tabcontent">
+    <!-- Ad submission form including file upload -->
+    <form id="adForm" action="{{ url_for('submit_ad') }}" method="POST" enctype="multipart/form-data">
+      <!-- File upload section -->
+      <div id="uploadBox">
+        <h2>Upload Image</h2>
+        <p>Drag and drop an image here or click to browse.</p>
+        <input type="file" id="fileInput" name="file" accept="image/*">
+        <label for="fileInput" id="fileLabel">Choose a File</label>
+        <div id="imagePreview"></div>
+      </div>
+
+      <h3>Ad Details</h3>
+      <label for="title">Title:</label>
+      <input type="text" id="title" name="title">
+      
+      <label for="description">Description:</label>
+      <input type="text" id="description" name="description">
+      
+      <label for="category">Category:</label>
+      <input type="text" id="category" name="category">
+      
+      <label for="company">Company:</label>
+      <input type="text" id="company" name="company">
+      
+      <label for="phone">Phone:</label>
+      <input type="text" id="phone" name="phone">
+      
+      <label for="price">Price:</label>
+      <input type="text" id="price" name="price">
+      
+      <label for="keywords">Keywords:</label>
+      <input type="text" id="keywords" name="keywords">
+      
+      <!-- Locations: multiple inputs with name="locations[]" -->
+      <div id="locations">
+        <div class="location-input">
+          <input type="text" name="locations[]" placeholder="Location 1">
+          <button type="button" class="remove-location" onclick="removeLocation(this)">-</button>
+        </div>
+      </div>
+      
+      <button type="button" onclick="addLocation()">Add Location</button>
+      <br>
+      <button type="submit">Submit Ad</button>
+    </form>
+
+    <!-- Table displaying all stored ads -->
+    <!-- Table displaying all stored ads -->
+  <table>
+    <thead>
+      <tr>
+        <th>Image</th>
+        <th>Title</th>
+        <th>Company</th>
+        <th>Locations</th>
+        <th>Phone</th>
+        <th>Keywords</th>
+        <th>Expiration</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for ad in ads %}
+      <tr>
+        <td>
+          {% if ad.images and ad.images|length > 0 %}
+            <img src="{{ ad.images[0].file_path }}" alt="Image" style="max-width: 100px;">
+          {% else %}
+            No Image
+          {% endif %}
+        </td>
+        <td>{{ ad.title }}</td>
+        <td>{{ ad.company_name }}</td>
+        <td>{{ ad.locations }}</td>
+        <td>{{ ad.phone }}</td>
+        <td>{{ ad.keywords }}</td>
+        <td>1 month</td>
+        <td>
+          <a href="{{ url_for('edit_ad', ad_id=ad.id) }}"><button type="button">Edit</button></a>
+          <form action="{{ url_for('delete_ad', ad_id=ad.id) }}" method="POST" style="display:inline;">
+            <button type="submit">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  </div>
+
+  <!-- Tab 2: ChatGPT Response and Feedback Form -->
+  <div id="tab2" class="tabcontent">
+    <h3>ChatGPT Response</h3>
+    <pre id="chatgpt_response_content">No ChatGPT response available.</pre>
+    <!-- Feedback form -->
+    <form id="feedbackForm" action="{{ url_for('submit_feedback') }}" method="POST">
+      <input type="hidden" id="response_id" name="response_id" value="">
+      <label for="feedback">Your Feedback:</label>
+      <textarea id="feedback" name="feedback" rows="4" placeholder="Enter your feedback here..."></textarea>
+      <button type="submit">Submit Feedback</button>
+    </form>
+  </div>
+
+  <script>
+    // Tab switching functionality
+    function openTab(evt, tabName) {
+      var i, tabcontent, tablinks;
+      tabcontent = document.getElementsByClassName("tabcontent");
+      for (i = 0; i < tabcontent.length; i++) {
+        tabcontent[i].style.display = "none";
+      }
+      tablinks = document.getElementsByClassName("tablinks");
+      for (i = 0; i < tablinks.length; i++) {
+        tablinks[i].className = tablinks[i].className.replace(" active", "");
+      }
+      document.getElementById(tabName).style.display = "block";
+      evt.currentTarget.className += " active";
+    }
+    // Open the default tab
+    document.getElementById("defaultOpen").click();
+
+    // Image preview, drag/drop, immediate ChatGPT analysis, and auto-fill functionality
+    document.addEventListener("DOMContentLoaded", () => {
+      const uploadBox = document.getElementById("uploadBox");
+      const fileInput = document.getElementById("fileInput");
+      const imagePreview = document.getElementById("imagePreview");
+      const responseContainer = document.getElementById("chatgpt_response_content");
+      const responseIdInput = document.getElementById("response_id");
+      
+      uploadBox.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        uploadBox.classList.add("dragover");
+      });
+      uploadBox.addEventListener("dragleave", (e) => {
+        e.preventDefault();
+        uploadBox.classList.remove("dragover");
+      });
+      uploadBox.addEventListener("drop", (e) => {
+        e.preventDefault();
+        uploadBox.classList.remove("dragover");
+        const files = e.dataTransfer.files;
+        if (files.length > 0) {
+          handleFiles(files);
+        }
+      });
+      fileInput.addEventListener("change", (e) => {
+        const files = e.target.files;
+        if (files.length > 0) {
+          handleFiles(files);
+        }
+      });
+      
+      function handleFiles(files) {
+        const file = files[0];
+        // Preview the image
+        const reader = new FileReader();
+        reader.onload = function(event) {
+          imagePreview.innerHTML = `<img src="${event.target.result}" alt="Image preview" style="max-width: 200px; max-height: 200px; margin-top: 10px;">`;
+        };
+        reader.readAsDataURL(file);
+
+        // Prepare formData and send AJAX POST to the submit_ad route with a custom header
+        const formData = new FormData();
+        formData.append('file', file);
+        
+        fetch("{{ url_for('submit_ad') }}", {
+          method: 'POST',
+          headers: {
+            'X-Requested-With': 'XMLHttpRequest'
+          },
+          body: formData
+        })
+        .then(response => response.json())
+        .then(data => {
+          // Display ChatGPT response in pre element (stringified for formatting)
+          responseContainer.innerText = JSON.stringify(data.chatgpt_response, null, 2);
+          // Set the hidden input value with the returned response id
+          responseIdInput.value = data.response_id;
+          // Try to auto-fill the form if the response is valid JSON
+          try {
+            let parsed = data.chatgpt_response;
+            if (typeof parsed === 'string') {
+              parsed = JSON.parse(parsed);
+            }
+            if (parsed.title) {
+              document.getElementById('title').value = parsed.title;
+            }
+            if (parsed.description) {
+              document.getElementById('description').value = parsed.description;
+            }
+            if (parsed.company) {
+              document.getElementById('company').value = parsed.company;
+            }
+            if (parsed.phone) {
+              document.getElementById('phone').value = parsed.phone;
+            }
+            if (parsed.price) {
+              document.getElementById('price').value = parsed.price;
+            }
+            if (parsed.keywords) {
+              if (Array.isArray(parsed.keywords)) {
+                document.getElementById('keywords').value = parsed.keywords.join(", ");
+              } else {
+                document.getElementById('keywords').value = parsed.keywords;
+              }
+            }
+            if (parsed.locations) {
+              const firstLocationInput = document.querySelector('input[name="locations[]"]');
+              if (firstLocationInput) {
+                if (Array.isArray(parsed.locations)) {
+                  firstLocationInput.value = parsed.locations.join(", ");
+                } else {
+                  firstLocationInput.value = parsed.locations;
+                }
+              }
+            }
+          } catch (err) {
+            console.error("Error parsing ChatGPT response JSON:", err);
+          }
+        })
+        .catch(error => {
+          console.error('Error:', error);
+          responseContainer.innerText = "Error retrieving ChatGPT response.";
+        });
+      }
+      
+      // Function to add a new location input field
+      window.addLocation = function() {
+        const locationInput = document.createElement("div");
+        locationInput.classList.add("location-input");
+        locationInput.innerHTML = `<input type="text" name="locations[]" placeholder="Location"><button type="button" class="remove-location" onclick="removeLocation(this)">-</button>`;
+        document.getElementById("locations").appendChild(locationInput);
+      };
+      
+      // Function to remove a location input field
+      window.removeLocation = function(button) {
+        button.closest(".location-input").remove();
+      };
+    });
+  </script>
+</body>
+</html>
